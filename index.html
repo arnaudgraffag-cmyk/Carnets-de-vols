@@ -54,7 +54,7 @@ async function load(){
   const matrix=parseCSV(await res.text());
   const headers=matrix.shift().map(x=>x.trim().toLowerCase());
   const idx=(...names)=>headers.findIndex(h=>names.includes(h));
-  const ix={date:idx('date'),dep:idx('départ','depart'),arr:idx('arrivée','arrivee'),lat1:idx('latitude départ','latitude depart'),lon1:idx('longitude départ','longitude depart'),lat2:idx('latitude arrivée','latitude arrivee'),lon2:idx('longitude arrivée','longitude arrivee'),km:idx('distane (km)','distance (km)','distance')
+  const ix={date:idx('date'),dep:idx('départ','depart'),arr:idx('arrivée','arrivee'),lat1:idx('latitude départ','latitude depart'),lon1:idx('longitude départ','longitude depart'),lat2:idx('latitude arrivée','latitude arrivee'),lon2:idx('longitude arrivée','longitude arrivee'),km:headers.findIndex(h=>h.includes('distane'))
   const flights=matrix.filter(r=>r[ix.dep]&&r[ix.arr]&&Number.isFinite(num(r[ix.lat1]))&&Number.isFinite(num(r[ix.lon1]))&&Number.isFinite(num(r[ix.lat2]))&&Number.isFinite(num(r[ix.lon2])));
   let total=0, airports=new Set(), bounds=[];
   const body=document.getElementById('rows');body.innerHTML='';
