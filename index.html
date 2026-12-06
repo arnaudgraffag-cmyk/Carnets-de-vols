@@ -74,8 +74,7 @@ async function load(){
   document.getElementById('distance').textContent=Math.round(total).toLocaleString('fr-FR')+' km';
   document.getElementById('airports').textContent=airports.size;
   if(bounds.length)map.fitBounds(bounds,{padding:[25,25]});
-  document.getElementById('status').textContent=flights.length+' vol(s) chargé(s) depuis Google Sheets.';
-  if(!flights.length)document.getElementById('status').textContent='Aucun vol exploitable trouvé. Vérifie les en-têtes de l’onglet Carte_Vols.';
+  document.getElementById('status').textContent='Diagnostic : colonne distance = '+ix.km+' ; valeur brute = '+JSON.stringify(matrix[0]?.[ix.km])+' ; en-têtes = '+headers.join(' | ');
  }catch(e){document.getElementById('status').textContent='Impossible de charger les données : '+e.message+'. Vérifie la connexion Internet et que la feuille est toujours publiée en CSV.'}
 }
 load();
