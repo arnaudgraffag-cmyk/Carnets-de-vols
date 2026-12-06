@@ -45,7 +45,7 @@ function parseCSV(text){
  const lines=text.trim().split(/\r?\n/);
  return lines.map(line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++}else if(c==='"'){q=!q}else if(c===','&&!q){out.push(v);v=''}else v+=c}out.push(v);return out});
 }
-function num(v){return Number(String(v??'').replace(',','.'))}
+function num(v){return Number(String(v??'').replace(/\s/g,'').replace(',','.'))}
 function dateFmt(v){return v||''}
 async function load(){
  try{
