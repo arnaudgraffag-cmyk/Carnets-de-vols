@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon carnet de vols</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f4f6fa}
+body{margin:0;padding:18px;max-width:1200px;margin:auto}
+h1{margin:4px 0 6px;font-size:25px}.sub{color:#5e687b;margin:0 0 18px}
+.status{padding:11px 14px;border-radius:10px;background:#fff;border:1px solid #dce2ec;margin:12px 0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.card{background:white;padding:14px;border-radius:12px;border:1px solid #e1e6ef}
+.k{font-size:12px;color:#687386}.v{font-size:23px;font-weight:700;margin-top:5px}
+#map{height:430px;border-radius:14px;border:1px solid #dce2ec;background:#e8edf4}
+h2{font-size:18px;margin:22px 0 10px}
+table{width:100%;border-collapse:collapse;background:white;border-radius:10px;overflow:hidden}
+th,td{padding:10px;text-align:left;border-bottom:1px solid #e8ebf1;font-size:13px}
+th{background:#eef2f8}
+.note{font-size:12px;color:#687386;line-height:1.5}
+@media(max-width:600px){body{padding:12px}.cards{grid-template-columns:1fr 1fr}#map{height:350px}th,td{padding:7px 5px;font-size:11px}}
+</style>
+</head>
+<body>
+<h1>Mon carnet de vols</h1>
+<p class="sub">Tableau de bord connecté à ton onglet Google Sheets « Carte_Vols »</p>
+<div id="status" class="status">Chargement des vols…</div>
+<div class="cards">
+ <div class="card"><div class="k">Nombre de vols</div><div class="v" id="count">—</div></div>
+ <div class="card"><div class="k">Distance totale</div><div class="v" id="distance">—</div></div>
+ <div class="card"><div class="k">Aéroports utilisés</div><div class="v" id="airports">—</div></div>
+</div>
+<h2>Carte de mes vols</h2>
+<div id="map"></div>
+<h2>Historique</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Départ</th><th>Arrivée</th><th>Distance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Les données sont lues depuis la feuille publiée en CSV. Toute personne disposant du lien public de cette feuille peut consulter les informations qu’elle contient. La carte utilise les fonds OpenStreetMap et nécessite une connexion Internet.</p>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSmWpfCFcy4tMOGUYqITzaYqQv5gJRMSgD_s-jqH4dCDCGzj-ZVZQnt8yAMjXpv7NC8iKKvFMOe-_Fv/pub?gid=764110125&single=true&output=csv";
+const map = L.map('map').setView([20,0],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors',maxZoom:18}).addTo(map);
+function parseCSV(text){
+ const lines=text.trim().split(/\r?\n/);
+ return lines.map(line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++}else if(c==='"'){q=!q}else if(c===','&&!q){out.push(v);v=''}else v+=c}out.push(v);return out});
+}
+function num(v){return Number(String(v??'').replace(',','.'))}
+function dateFmt(v){return v||''}
+async function load(){
+ try{
+  const res=await fetch(CSV_URL,{cache:'no-store'});
+  if(!res.ok) throw new Error('Réponse Google Sheets : '+res.status);
+  const matrix=parseCSV(await res.text());
+  const headers=matrix.shift().map(x=>x.trim().toLowerCase());
+  const idx=(...names)=>headers.findIndex(h=>names.includes(h));
+  const ix={date:idx('date'),dep:idx('départ','depart'),arr:idx('arrivée','arrivee'),lat1:idx('latitude départ','latitude depart'),lon1:idx('longitude départ','longitude depart'),lat2:idx('latitude arrivée','latitude arrivee'),lon2:idx('longitude arrivée','longitude arrivee'),km:idx('distance (km)','distance')};
+  const flights=matrix.filter(r=>r[ix.dep]&&r[ix.arr]&&Number.isFinite(num(r[ix.lat1]))&&Number.isFinite(num(r[ix.lon1]))&&Number.isFinite(num(r[ix.lat2]))&&Number.isFinite(num(r[ix.lon2])));
+  let total=0, airports=new Set(), bounds=[];
+  const body=document.getElementById('rows');body.innerHTML='';
+  flights.forEach(f=>{
+   const a=[num(f[ix.lat1]),num(f[ix.lon1])],b=[num(f[ix.lat2]),num(f[ix.lon2])],km=num(f[ix.km]);
+   if(!Number.isFinite(a[0])||!Number.isFinite(a[1])||!Number.isFinite(b[0])||!Number.isFinite(b[1]))return;
+   total+=Number.isFinite(km)?km:0;airports.add(f[ix.dep]);airports.add(f[ix.arr]);
+   const line=L.polyline([a,b],{color:'#2563eb',weight:3,opacity:.8}).addTo(map);
+   L.circleMarker(a,{radius:5,color:'#0f766e',fillOpacity:1}).addTo(map).bindPopup('Départ : '+f[ix.dep]);
+   L.circleMarker(b,{radius:5,color:'#b45309',fillOpacity:1}).addTo(map).bindPopup('Arrivée : '+f[ix.arr]);
+   bounds.push(a,b);
+   const tr=document.createElement('tr');
+   [dateFmt(f[ix.date]),f[ix.dep],f[ix.arr],Math.round(km).toLocaleString('fr-FR')+' km'].forEach(x=>{let td=document.createElement('td');td.textContent=x;tr.appendChild(td)});
+   body.appendChild(tr);
+  });
+  document.getElementById('count').textContent=flights.length;
+  document.getElementById('distance').textContent=Math.round(total).toLocaleString('fr-FR')+' km';
+  document.getElementById('airports').textContent=airports.size;
+  if(bounds.length)map.fitBounds(bounds,{padding:[25,25]});
+  document.getElementById('status').textContent=flights.length+' vol(s) chargé(s) depuis Google Sheets.';
+  if(!flights.length)document.getElementById('status').textContent='Aucun vol exploitable trouvé. Vérifie les en-têtes de l’onglet Carte_Vols.';
+ }catch(e){document.getElementById('status').textContent='Impossible de charger les données : '+e.message+'. Vérifie la connexion Internet et que la feuille est toujours publiée en CSV.'}
+}
+load();
+</script>
+</body></html>
