@@ -61,7 +61,7 @@ async function load(){
   flights.forEach(f=>{
    const a=[num(f[ix.lat1]),num(f[ix.lon1])],b=[num(f[ix.lat2]),num(f[ix.lon2])],km=num(f[ix.km]);
    if(!Number.isFinite(a[0])||!Number.isFinite(a[1])||!Number.isFinite(b[0])||!Number.isFinite(b[1]))return;
-   total+=Number.isFinite(km)?km:0;airports.add(f[ix.dep]);airports.add(f[ix.arr]);
+   total+=Number(km)||0;airports.add(f[ix.dep]);airports.add(f[ix.arr]);
    const line=L.polyline([a,b],{color:'#2563eb',weight:3,opacity:.8}).addTo(map);
    L.circleMarker(a,{radius:5,color:'#0f766e',fillOpacity:1}).addTo(map).bindPopup('Départ : '+f[ix.dep]);
    L.circleMarker(b,{radius:5,color:'#b45309',fillOpacity:1}).addTo(map).bindPopup('Arrivée : '+f[ix.arr]);
